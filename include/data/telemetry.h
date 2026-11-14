@@ -62,18 +62,18 @@ typedef struct {
     /* Hall-effect speed sensor */
     SensorReading hall_speed_kmh;
 
-    /* Electrical sensors */
-    SensorReading voltage_v;
-    SensorReading current_a;
-    SensorReading throttle_percent;
-
-    /* CAN measurements */
-    SensorReading air_pressure_kpa;
-    SensorReading load_1_kg;
-    SensorReading load_2_kg;
-
-    /* Dashboard switches */
-    DashboardData dashboard;
+    // /* Electrical sensors */
+    // SensorReading voltage_v;
+    // SensorReading current_a;
+    // SensorReading throttle_percent;
+    //
+    // /* CAN measurements */
+    // SensorReading air_pressure_kpa;
+    // SensorReading load_1_kg;
+    // SensorReading load_2_kg;
+    //
+    // /* Dashboard switches */
+    // DashboardData dashboard;
 
     /* Optional raw hall sensor count for distance calculation */
     uint64_t hall_pulse_count;

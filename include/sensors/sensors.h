@@ -15,12 +15,15 @@
 #define SENSORS_H
 
 #include <stdbool.h>
-#include "telemetry.h"
+#include "../data/telemetry.h"
 
+// Initialize all sensors
 bool sensors_init(void);
 
-SensorData sensors_read(void);
+// Start all independent sensor tasks
+bool sensors_start(void);
 
+// Stop all sensor tasks and clean up
 void sensors_cleanup(void);
 
 #endif

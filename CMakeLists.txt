@@ -11,8 +11,8 @@ pkg_check_modules(MOSQUITTO REQUIRED IMPORTED_TARGET libmosquitto)
 add_executable(TelemetryBoard
         src/main.c
         src/sensors/mock_sensors.c
-        src/mqtt_client.c
-        src/processing.c
+        src/comms/mqtt_client.c
+        src/data/processing.c
 )
 
 target_include_directories(TelemetryBoard PRIVATE
