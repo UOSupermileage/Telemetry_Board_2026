@@ -14,6 +14,7 @@
 #define CAR_ID "car1"
 #define SAMPLE_INTERVAL_MS 100
 #define PUBLISH_INTERVAL_MS 1000
+#define MQTT_RETRY_INTERVAL_MS 5000
 
 /*
  * DESCRIPTION: This is the main function that will be
@@ -24,15 +25,9 @@
  *
  * With this configuration, the following metrics have been set:
  *
- * Read mock sensors: 10 times/sec to simulate incoming sensor data
- * Write CSV:         10 times/sec to preserve local samples
- * Publish MQTT:      1 time/sec to send telemetry to the broker
- * Stop and clean up: On Ctrl+C to close resources safely
- *
- * For example, at one second, the program could have sampled ten sets
- * of mock readings but publish only the latest snapshot. If we need
- * the current to represent the average across that full second, the
- * processing layer must aggregate those readings before publishing.
+ * Read hardware sensors 10 times per second.
+ * Publish the latest available telemetry once per second.
+ * Stop and close resources on Ctrl+C or SIGTERM.
  */
 
 /* Allows the program to stop cleanly with Ctrl+C. */
@@ -61,6 +56,11 @@ static void sleep_ms(long milliseconds)
 int main(void)
 {
    signal(SIGINT, handle_signal);
+   signal(SIGTERM, handle_signal);
+#ifdef TELEMETRY_WITH_GPS
+   /* A gpsd disconnect during the subscription write is a recoverable error. */
+   signal(SIGPIPE, SIG_IGN);
+#endif
 
    printf("Starting Supermileage telemetry system...\n");
 
@@ -77,20 +77,21 @@ int main(void)
     //  return 1;
    //}
 
-   /* 3. Initialize MQTT. */
-   if (!mqtt_client_init(CAR_ID)) {
-      fprintf(stderr, "Failed to initialize MQTT client.\n");
-      //csv_logger_close();
-      sensors_cleanup();
-      return 1;
-   }
+   puts("Telemetry system running. Press Ctrl+C to stop.");
+   fflush(stdout);
 
-   printf("Telemetry system running. Press Ctrl+C to stop.\n");
-
+   bool mqtt_ready = false;
    long elapsed_ms = 0;
 
    /* 4. Main telemetry loop. */
    while (running) {
+      /* Keep the GPS console available while waiting for the local broker. */
+      if (!mqtt_ready && elapsed_ms == 0) {
+         mqtt_ready = mqtt_client_init(CAR_ID);
+         if (!mqtt_ready)
+            fprintf(stderr, "MQTT unavailable. Retrying in five seconds.\n");
+      }
+
       /* Read the current sensor values. */
       SensorData raw_data = sensors_read();
 
@@ -110,15 +111,19 @@ int main(void)
       if (elapsed_ms % PUBLISH_INTERVAL_MS == 0) {
          char json[1024];
 
-         if (processing_to_json(&snapshot, json, sizeof(json))) {
-            if (!mqtt_client_publish(json)) {
+         /* An empty object means no hardware fields were available. */
+         if (processing_to_json(&snapshot, json, sizeof(json)) && json[1] != '}') {
+            puts(json);
+            fflush(stdout); /* Show each sample promptly in the remote console. */
+
+            if (mqtt_ready && !mqtt_client_publish(json)) {
                fprintf(stderr, "Could not publish telemetry.\n");
             }
          }
       }
 
       sleep_ms(SAMPLE_INTERVAL_MS);
-      elapsed_ms += SAMPLE_INTERVAL_MS;
+      elapsed_ms = (elapsed_ms + SAMPLE_INTERVAL_MS) % MQTT_RETRY_INTERVAL_MS;
    }
 
    /* 5. Clean up resources before exiting. */

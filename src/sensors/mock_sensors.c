@@ -2,18 +2,17 @@
 // Created by crdup on 2026-10-24.
 //
 
-#include "sensors.h"
+#include "telemetry.h"
 #include <math.h>
 
 static double mock_time = 0.0;
 
-bool sensors_init(void)
+void mock_sensors_init(void)
 {
     mock_time = 0.0;
-    return true;
 }
 
-SensorData sensors_read(void)
+SensorData mock_sensors_read(void)
 {
     SensorData data = {0};
 
@@ -42,9 +41,4 @@ SensorData sensors_read(void)
     mock_time += 0.1;
 
     return data;
-}
-
-void sensors_cleanup(void)
-{
-    /* No hardware resources to release for mock sensors. */
 }
