@@ -4,7 +4,7 @@
 #include <signal.h>
 #include <time.h>
 
-#include "../include/sensors/sensors.h"
+#include "../include/sensors/sensor_manager.h"
 #include "../include/comms/mqtt_client.h"
 
 /* Configuration */

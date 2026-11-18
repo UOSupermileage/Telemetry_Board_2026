@@ -2,7 +2,7 @@
 // Created by crdup on 2026-11-14.
 //
 
-#include "sensors/sensors.h"
+#include "sensors/sensor_manager.h"
 
 #include "sensors/sensor_GPS.h"
 #include "sensors/sensor_Hall.h"

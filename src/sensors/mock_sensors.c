@@ -2,7 +2,7 @@
 // Created by crdup on 2026-10-24.
 //
 
-#include "../../include/sensors/sensors.h"
+#include "../../include/sensors/sensor_manager.h"
 #include <math.h>
 
 static double mock_time = 0.0;
