@@ -1,0 +1,5 @@
+GPS_DEVICE=/dev/serial0
+GPS_BAUD=115200
+# Optional. Leave empty for standalone GNSS.
+# Example: ntrip://USERNAME:PASSWORD@caster.example:2101/MOUNT
+NTRIP_URL=
