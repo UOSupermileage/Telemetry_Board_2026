@@ -30,7 +30,7 @@ if grep -Eq "(^| )console=($(basename -- "$resolved")|serial0)(,| |$)" /proc/cmd
     exit 1
 fi
 apt-get update
-apt-get install -y --no-install-recommends gpsd gpsd-clients libgps-dev libmosquitto-dev pkg-config cmake gcc make python3
+apt-get install -y --no-install-recommends gpsd gpsd-clients libgps-dev libmosquitto-dev pkg-config cmake build-essential python3
 # Keep credentials private while updating the UART assignment, including on reruns.
 updated_config=$(mktemp)
 trap 'rm -f -- "$updated_config"' EXIT

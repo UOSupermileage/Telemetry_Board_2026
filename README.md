@@ -20,9 +20,7 @@ sensors without hardware drivers.
    `deploy/gpsd.defaults.local` and set `NTRIP_URL` with the caster's hostname,
    port, exact mount name and credentials. Leave the URL empty for standalone
    GNSS. The local file is ignored by Git. The installer copies it to
-   `/etc/telemv2-gpsd` with mode 0600. gpsd receives the URL through
-   `gpsdctl`, where it may briefly be visible in process listings. The caster
-   connection uses plain TCP.
+   `/etc/telemv2-gpsd` with mode 0600. The caster connection uses plain TCP.
 
 Run the installer **on the Pi** from the project directory:
 
@@ -34,9 +32,18 @@ sudo bash deploy/setup-gps.sh /dev/ttyAMA0 /path/to/gpsd.defaults.local
 
 The installer adds the build dependencies and starts `telemv2-gpsd.service`.
 It disables the stock gpsd service/socket and the older
-`ntrip-rtk.service` under `pi/` to prevent contention for the UART.
-Close any manual UART tools, including `pi/home/gpscmd.py`, before using gpsd.
-The RTK helper waits for the caster independently of receiver startup.
+`ntrip-rtk.service` to prevent contention for the UART.
+Close any manual UART tools, including `deploy/legacy/pi/home/gpscmd.py`,
+before using gpsd.
+The RTK helper connects to the caster independently of receiver startup.
+It reads GGA from gpsd for casters that need the rover position and forwards
+RTCM3 to the UART through the local gpsd control socket. This avoids the
+native NTRIP path in gpsd 3.25, which opened the mount but stalled before
+forwarding corrections in the replay.
+
+Firmware sources are in `src/`, with hardware drivers under `src/sensors/`.
+Shared headers are in `include/`. Use `deploy/` for the active Pi setup.
+`deploy/legacy/pi/` preserves the previous Pi filesystem layout for reference.
 
 ## Build and run
 
@@ -72,12 +79,29 @@ timeout 20 gpspipe -w
 timeout 20 gpspipe -r
 ```
 
+With the board application running, check for a fresh MQTT payload using
+`mosquitto_sub -h localhost -t uosm/car1/tlm -R -C 1 -W 15` from the
+`mosquitto-clients` package.
+
 Look for decoded TPV reports in `gpspipe -w`. In raw NMEA output, GGA quality
 4 indicates RTK fixed and 5 indicates RTK float. Caster connectivity alone
 does not confirm a corrected fix. Redact any credentials from service logs
 before sharing them.
 
 [gpsd client API](https://gpsd.io/libgps.html) · [gpsd report fields](https://gpsd.io/gpsd_json.html)
+
+## Replay the GPS and RTK integration test
+
+On an isolated Linux test host with `gpsd`, `mosquitto`, `mosquitto-clients`,
+and Python 3 installed, leave ports 2947 and 1883 free and run the test
+against a GPS-enabled build:
+
+```sh
+python3 tests/test_gps_integration.py ./build/TelemetryBoard
+```
+
+The test checks MQTT telemetry, rover GGA, RTCM delivery to a simulated UART,
+and reconnection after the caster closes the stream.
 
 ## Created
 2026, October 31

@@ -1,6 +1,6 @@
 /** @file gps_driver.c
  *  @brief Maps gpsd position reports into the board's telemetry fields.
- *  @details gpsd owns the UART, receiver configuration and correction stream.
+ *  @details gpsd owns the UART used for receiver reports and RTCM writes.
  *           The board subscribes to the single local receiver via libgps.
  */
 #include "sensor_drivers.h"
