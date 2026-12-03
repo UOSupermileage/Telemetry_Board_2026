@@ -1,0 +1,17 @@
+[Unit]
+Description=LC29H DA gpsd receiver service
+Wants=telemv2-ntrip.service
+Conflicts=gpsd.service gpsd.socket ntrip-rtk.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/telemv2-gpsd
+# Passive mode prevents receiver autoconfiguration but allows RTCM writes.
+# Do not use -b (read-only), which prevents corrections reaching the receiver.
+ExecStart=/usr/sbin/gpsd -N -n -p -F /run/telemv2-gpsd.sock -s ${GPS_BAUD} ${GPS_DEVICE}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

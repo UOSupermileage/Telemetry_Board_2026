@@ -1,0 +1,13 @@
+[Unit]
+Description=Relay NTRIP corrections to gpsd
+Requires=telemv2-gpsd.service
+Wants=network-online.target
+After=telemv2-gpsd.service network-online.target
+PartOf=telemv2-gpsd.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/telemv2-gpsd
+ExecStart=/usr/bin/python3 -u /usr/local/libexec/telemv2-ntrip.py
+Restart=on-failure
+RestartSec=15

@@ -53,3 +53,11 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# Local GPS configuration can contain NTRIP credentials.
+/deploy/gpsd.defaults.local
+
+# Local IDE settings and CMake build output.
+/.idea/
+/build/
+/cmake-build-*/

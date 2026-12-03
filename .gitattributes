@@ -1,0 +1,4 @@
+deploy/*.sh text eol=lf
+deploy/*.py text eol=lf
+deploy/*.service text eol=lf
+deploy/gpsd.defaults.example text eol=lf
