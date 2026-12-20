@@ -10,6 +10,18 @@
 #include <stddef.h>
 #include "telemetry.h"
 
+/* Mean of the valid readings taken during one output interval. */
+typedef struct {
+    double sum;
+    int count;
+} IntervalMean;
+
+/* Adds a reading; invalid readings are ignored. */
+void interval_mean_add(IntervalMean *mean, SensorReading reading);
+
+/* Returns the mean (invalid when nothing was added) and starts a new interval. */
+SensorReading interval_mean_take(IntervalMean *mean);
+
 TelemetrySnapshot processing_build_snapshot(
     const SensorData *data
 );
