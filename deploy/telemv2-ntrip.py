@@ -18,8 +18,10 @@ def write_corrections(control_socket, device, data):
         control.sendall(b"&" + device + b"=" + data.hex().encode("ascii") + b"\n")
         control.shutdown(socket.SHUT_WR)
         with control.makefile("rb") as reply:
-            if not reply.readline(128).startswith(b"OK"):
-                raise OSError("gpsd rejected an RTCM write")
+            answer = reply.readline(128)
+            # Older gpsd answers "OK"; gpsd 3.25+ answers {"class":"ACK"}.
+            if not (answer.startswith(b"OK") or b"\"ACK\"" in answer):
+                raise OSError(f"gpsd rejected an RTCM write: {answer!r}")
 
 
 def send_gga(gps, caster, stopped):
@@ -157,8 +159,8 @@ def main():
     while True:
         try:
             run_session(host, port, request, control_socket, device)
-        except (OSError, http.client.HTTPException):
-            print("RTCM relay interrupted. Retrying in 15 seconds.", flush=True)
+        except (OSError, http.client.HTTPException) as error:
+            print(f"RTCM relay interrupted ({error!r}). Retrying in 15 seconds.", flush=True)
             time.sleep(15)
 
 

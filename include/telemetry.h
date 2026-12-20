@@ -61,6 +61,7 @@ typedef struct {
 
     /* Hall-effect speed sensor */
     SensorReading hall_speed_kmh;
+    SensorReading hall_distance_m;  /* Metres since the program started */
 
     /* Electrical sensors */
     SensorReading voltage_v;

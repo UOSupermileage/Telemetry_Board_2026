@@ -49,6 +49,33 @@ static OptionalInt make_fix(SensorReading reading)
     return result;
 }
 
+void interval_mean_add(IntervalMean *mean, SensorReading reading)
+{
+    if (mean == NULL || !reading.valid)
+        return;
+
+    mean->sum += reading.value;
+    mean->count++;
+}
+
+SensorReading interval_mean_take(IntervalMean *mean)
+{
+    SensorReading result = {0};
+
+    if (mean == NULL)
+        return result;
+
+    if (mean->count > 0) {
+        result.value = mean->sum / mean->count;
+        result.valid = true;
+    }
+
+    mean->sum = 0.0;
+    mean->count = 0;
+
+    return result;
+}
+
 TelemetrySnapshot processing_build_snapshot(
     const SensorData *data)
 {
@@ -75,13 +102,14 @@ TelemetrySnapshot processing_build_snapshot(
     out.ay = make_optional(data->acceleration_y_g);
     out.az = make_optional(data->acceleration_z_g);
 
-    /* Hall speed */
+    /* Hall speed and distance */
     out.spd = make_optional(data->hall_speed_kmh);
+    out.dist = make_optional(data->hall_distance_m);
 
     /*
      * TODO:
-     * Calculate dist from hall pulses.
-     * Calculate interval means for ax, ay, az, v and i.
+     * Calculate interval means for v and i (the caller averages ax, ay
+     * and az with IntervalMean before building the snapshot).
      * Calculate energy e over the output interval.
      *
      * Leave these fields absent until implemented.

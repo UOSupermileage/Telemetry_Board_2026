@@ -5,13 +5,17 @@ UOSM Telemetry Board 2.0
 
 The LC29H(DA) connects over UART. gpsd owns the UART and streams fixes to
 `TelemetryBoard` and diagnostic clients on localhost port 2947. When configured,
-gpsd also sends NTRIP corrections to the receiver over the same UART. GPS is
-the only hardware sensor currently integrated. MQTT omits measurements from
-sensors without hardware drivers.
+gpsd also sends NTRIP corrections to the receiver over the same UART. The
+Hall wheel-speed sensor and the accelerometer are read over USB (see
+[Hall and accelerometer sensors](#hall-and-accelerometer-sensors)). MQTT omits
+measurements from sensors without hardware drivers.
 
 1. In `sudo raspi-config`, open **Interface Options → Serial Port**, disable
-   the serial login shell, and enable the serial hardware. Reboot and check
-   that `/dev/serial0` points to the UART connected to the receiver.
+   the serial login shell, and enable the serial hardware. On the Pi Zero 2 W,
+   also add `dtoverlay=disable-bt` under `[all]` in
+   `/boot/firmware/config.txt` so the full UART (`ttyAMA0`) drives the GPS
+   pins instead of the mini UART. Reboot and check that `/dev/serial0` points
+   to `ttyAMA0`.
 2. Set the HAT to UART, connect both TX/RX directions and a common ground,
    and attach the antenna. Keep NMEA GGA and RMC output enabled. The supplied
    configuration uses 115200 baud. Set `GPS_BAUD` if the receiver uses a
@@ -42,24 +46,90 @@ native NTRIP path in gpsd 3.25, which opened the mount but stalled before
 forwarding corrections in the replay.
 
 Firmware sources are in `src/`, with hardware drivers under `src/sensors/`.
-Shared headers are in `include/`. Use `deploy/` for the active Pi setup.
+Shared headers are in `include/`. Hardware debugging tools are in `tools/`.
+Use `deploy/` for the active Pi setup.
 `deploy/legacy/pi/` preserves the previous Pi filesystem layout for reference.
 
 ## Build and run
 
 Build on the Pi or using a Linux remote toolchain. GPS is enabled by default
-and requires libgps 3.22 or newer with API major version 11 through 16.
-Start the local MQTT broker before running the application.
+and requires libgps 3.22 or newer with API major version 11 through 16. The
+Hall and accelerometer drivers need hidapi.
 
 ```sh
+sudo apt install cmake libmosquitto-dev libgps-dev libhidapi-dev mosquitto mosquitto-clients
 cmake -S . -B build
 cmake --build build
-./build/TelemetryBoard
+ctest --test-dir build          # payload and buffer tests, no hardware needed
+./build/TelemetryBoard          # options: -c car_id  -H mqtt_host  -P mqtt_port
 ```
 
-Use `-DTELEMETRY_WITH_GPS=OFF` at CMake configuration time to build without
-libgps. When gpsd is unavailable, the application retries once per second.
-It skips publishing when a sample has no hardware fields.
+| CMake option | Default | Effect |
+|---|---|---|
+| `TELEMETRY_WITH_GPS` | `ON` | Read GPS from gpsd (needs libgps) |
+| `TELEMETRY_WITH_MCP2221` | `ON` | Read the Hall and accelerometer sensors (needs hidapi) |
+| `TELEMETRY_BUILD_TOOLS` | `ON` | Build the debugging tools in `tools/` |
+
+A missing sensor never stops the program: when gpsd is unavailable it
+retries once per second, and a missing Hall or accelerometer chip is retried
+every five seconds. It skips publishing when a sample has no hardware fields.
+
+The MQTT broker does not have to be running at start-up. Frames are kept in a
+300-frame buffer (five minutes) until the broker acknowledges them, and are
+sent oldest first after the link comes back; when the buffer is full the
+oldest frame is dropped. QoS 1 can deliver a frame twice after a reconnect, so
+the server should filter on `ts`.
+
+## Hall and accelerometer sensors
+
+Both sensors sit behind MCP2221A USB bridges on the UOSM board. Each chip is
+found by its USB product string, which must be unique:
+
+| Sensor | Chip product string | Connection |
+|---|---|---|
+| Hall wheel speed | `HALL-SENSOR` | 0-5 V pulses on GP3 (ADC3) |
+| MSA311 accelerometer | `ACCELEROMETER-SESNSOR` (chip's spelling) | I2C address `0x62` |
+
+Install the udev rule once so the program can open the chips without sudo:
+
+```sh
+sudo install -m 644 deploy/udev/99-mcp2221.rules /etc/udev/rules.d/
+sudo udevadm control --reload && sudo udevadm trigger
+```
+
+**Hall speed.** 4 pulses per wheel revolution, wheel circumference 188.5 cm
+(`HALL_PULSES_PER_REV` and `HALL_WHEEL_CM` in `src/sensors/hall_driver.h`).
+
+    speed (km/h) = pulse frequency / 4 * 1.885 m * 3.6
+    dist (m)     = pulses counted / 4 * 1.885 m
+
+The MCP2221A has no pulse counter on GP3, so a thread samples the ADC as fast
+as USB allows (about 300-600 samples/s) and timestamps rising edges, with
+hysteresis at 30 % and 70 % of full scale. Keep the pulse rate under about a
+quarter of the sample rate: at 300 samples/s that is about 100 km/h. Moving
+the signal to GP1, which has a hardware pulse counter, would remove this limit.
+`spd` is 0 after 2.5 s without a pulse. `dist` counts from program start and
+carries over if the chip reconnects.
+
+**Accelerometer.** ±2 g, 14-bit. `ax`, `ay` and `az` are the mean of the
+samples taken during each one-second frame. The MSA311 register map was
+written from memory of the datasheet; check it against the datasheet on the
+real hardware.
+
+### Debugging tools
+
+| Tool | Use |
+|---|---|
+| `build/hall_test` | Prints Hall readings. `sps` should be well above 4 × `hz`; turning the wheel by hand should add 4 `edges` per revolution. |
+| `build/accel_test` | Prints accelerometer readings; lying flat, `z` is about 1 g. |
+| `build/gpsview` | Live terminal dashboard of gpsd: fix, RTK-FIXED/FLOAT, satellites. |
+| `build/gpscmd` | Sends NMEA/PAIR commands straight to the receiver UART. Stop `telemv2-gpsd` first. |
+| `build/can_reader` | MCP2222 + MCP2518FD CAN prototype; its report codes are placeholders. |
+| `tools/mcp2221_list_all.py` | Lists every connected MCP2221A and its USB strings. |
+| `tools/mcp2221_usb_strings.py` | Reads or writes a chip's USB strings (used to set the product names). |
+
+Stop `TelemetryBoard` before running `hall_test` or `accel_test`: only one
+program can hold a chip at a time.
 
 GPS fields use the existing MQTT schema. `ts` is GPS UTC epoch milliseconds,
 `lat` and `lon` are degrees, `alt` is metres above mean sea level, and `gs`
