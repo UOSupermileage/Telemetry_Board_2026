@@ -61,3 +61,6 @@ dkms.conf
 /.idea/
 /build/
 /cmake-build-*/
+
+# Local editor settings and the copied Pi headers for IntelliSense.
+/.vscode/
